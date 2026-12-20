@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Смена • Программа фестиваля</title>
+<style>
+* { box-sizing:border-box }
+body { background:#f4f3ee; color:#202e31; font:18px Arial; margin:4% auto; max-width:980px; padding:0 18px }
+header,form,article { display:flex; gap:24px; align-items:center; flex-wrap:wrap }
+header { border-bottom:2px solid; justify-content:space-between }
+h1 {font: bold 40px Georgia; margin:18px 0}
+small {letter-spacing:2px}
+section {background:white; padding:24px; margin:20px 0}
+h2 {margin:0 0 16px; font-size:23px}
+article {border-top:1px solid #ddd; padding:14px 0}
+article span {margin-left:auto}
+input,button,select {font:inherit;padding:9px;display:block;margin-top:6px;border:1px solid #65736c}
+button {border:none;background:#145b50;color:white;cursor:pointer;padding:13px}
+form {align-items:end}
+output {display:block;color:#942c1b;font-weight:bold;margin-top:16px}
+time {font-weight:bold;color:#155a53}
+</style>
+<header><h1>Смена / фестиваль</h1><small>ДИСПЕТЧЕР · 24 АПРЕЛЯ</small></header>
+<section><h2>Назначить время</h2>
+<form>
+<label>Допущенный номер<select id="act">
+<option>Стекло</option><option>Шаг</option></select></label>
+<label>Сцена<select id="stage"><option>Клуб</option><option>Актовый зал</option></select></label>
+<label>Начало<input type="time" id="start" value="15:05" required></label>
+<button>Добавить</button>
+</form>
+<p id="info"></p><output aria-live="polite"></output>
+</section>
+<section><h2>Программа дня</h2><div id="list"></div></section>
+<p>Время местное. В каждый интервал входят две минуты на смену реквизита.</p>
+<script>
+const byId = id => document.getElementById(id);
+const acts = {
+  "Маяк": {artist:"И. Лисина", duration:10},
+  "Стекло": {artist:"И. Лисина", duration:8},
+  "Шаг": {artist:"К. Котов", duration:12}
+};
+const slots = [{title:"Маяк", stage:"Актовый зал", start:900, end:912}];
+const clock = m => [Math.floor(m/60),m%60].map(n=>String(n).padStart(2,"0")).join(":");
+const statusBox = document.querySelector("output");
+function draw() {
+  byId("list").replaceChildren();
+  for (const item of slots.sort((a,b)=>a.start-b.start)) {
+    const row = document.createElement("article");
+    for (const [tag,value] of [["time",clock(item.start)+" – "+clock(item.end)],
+      ["b",item.title],["div",acts[item.title].artist],["span",item.stage]]) {
+      const field = document.createElement(tag);
+      field.textContent = value;
+      row.append(field);
+    }
+    byId("list").append(row);
+  }
+}
+function describe() {
+  const current = acts[byId("act").value];
+  byId("info").textContent = current.artist+" · "+current.duration+" мин + 2 мин на смену";
+  statusBox.textContent = "";
+}
+byId("act").onchange = describe;
+document.querySelector("form").onsubmit = event => {
+  event.preventDefault();
+  const title = byId("act").value, stage = byId("stage").value;
+  const start = byId("start").valueAsNumber/60000;
+  const end = start + acts[title].duration + 2;
+  if (slots.some(s=>s.title===title)) {
+    statusBox.textContent = "Этот номер уже в программе.";
+    return;
+  }
+  if (start<840 || end>1200) {
+    statusBox.textContent = "Интервал должен помещаться между 14:00 и 20:00.";
+    return;
+  }
+  const busy = slots.find(s=>s.start<end && start<s.end &&
+    (s.stage===stage || acts[s.title].artist===acts[title].artist));
+  if (busy) {
+    const reason = busy.stage===stage ? "Сцена занята" : "Исполнитель занят";
+    statusBox.textContent = reason+" до "+clock(busy.end)+" («"+busy.title+"»).";
+    return;
+  }
+  slots.push({title,stage,start,end});
+  statusBox.textContent = "Номер добавлен. Конец интервала "+clock(end)+".";
+  draw();
+};
+draw();
+describe();
+</script>
+</html>
